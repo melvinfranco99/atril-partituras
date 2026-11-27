@@ -1,0 +1,9 @@
+{
+  "appId": "app.atril.partituras",
+  "appName": "Atril",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#111317",
+    "allowMixedContent": false
+  }
+}

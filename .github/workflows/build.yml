@@ -1,0 +1,88 @@
+name: Compilar APK y publicar web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Preparar clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.ATRIL_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/atril.jks"
+          echo "ATRIL_KEYSTORE=$RUNNER_TEMP/atril.jks" >> "$GITHUB_ENV"
+
+      - name: Compilar APK
+        working-directory: android
+        env:
+          ATRIL_KEYSTORE_PASSWORD: ${{ secrets.ATRIL_KEYSTORE_PASSWORD }}
+          ATRIL_KEY_ALIAS: ${{ secrets.ATRIL_KEY_ALIAS }}
+          ATRIL_KEY_PASSWORD: ${{ secrets.ATRIL_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../atril.apk
+
+      - name: Publicar versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION_NAME" atril.apk \
+            --title "Atril $VERSION_NAME" \
+            --notes "APK para Android. Instálalo desde https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/" \
+            --latest
+
+      - name: Preparar web
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          cp -r dist _site/app
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
