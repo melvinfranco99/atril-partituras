@@ -303,3 +303,13 @@ h2 { font-size: 18px; }
 }
 .pm-actions { flex-wrap: wrap; justify-content: center; gap: 2px; }
 @media (max-width: 720px) { .pm-actions .ibtn.sm { width: 28px; height: 30px; } .pm-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
+
+/* Separación entre partituras consecutivas del setlist */
+.docsep { position: relative; flex: none; display: flex; align-items: center; gap: 14px; margin: 22px 0 10px; max-width: 100%; }
+.docsep::before, .docsep::after { content: ''; flex: 1; height: 7px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 12px rgba(240, 180, 64, .45); }
+.docsep span { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-weight: 800; font-size: 20px; }
+.docsep-v { flex: none; width: 7px; align-self: stretch; border-radius: 3px; background: var(--accent); box-shadow: 0 0 12px rgba(240, 180, 64, .45); margin: 0 4px; }
+.mode-book .page.doc-start { outline: 6px solid var(--accent); outline-offset: 0; }
+.mode-book .page.doc-start::before { content: attr(data-title); position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 13px; padding: 3px 12px; border-radius: 999px; pointer-events: none; }
+.pick-item.on { border-color: var(--accent); }
+.docnum { width: 22px; color: var(--accent); }

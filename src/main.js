@@ -411,11 +411,14 @@ export function editedTitle(t) {
 async function showViewer(scoreId) {
   const sc = await db.getScore(scoreId);
   if (!sc) return go('/');
+  // Las partituras siguientes del setlist se muestran a continuación.
+  const sib = await db.scoresIn(sc.setlistId);
+  const following = sib.slice(sib.findIndex((x) => x.id === sc.id) + 1);
   current = openViewer(app, sc, {
     exit: () => go('/s/' + sc.setlistId),
     open: (newId) => history.replaceState(null, '', '#/v/' + newId),
     goto: (sid) => go('/v/' + sid),
-  });
+  }, following);
 }
 
 route();

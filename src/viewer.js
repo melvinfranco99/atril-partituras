@@ -61,9 +61,29 @@ const TOOLS = [
 const PAD = 12;
 const editedTitle = (t) => (/\(editada\)$/i.test(t) ? t : t + ' (editada)');
 
-export function openViewer(root, original, nav) {
+// Serializa las páginas de una partitura sin la marca interna `_doc`.
+const ser = (pages) => JSON.stringify(pages, (k, v) => (k === '_doc' ? undefined : v));
+
+/**
+ * `original` es la partitura abierta y `following` las siguientes del setlist.
+ * Todas se muestran seguidas (separadas por una línea amarilla) pero cada una
+ * se guarda por separado: al editar un original se crea su versión editada.
+ */
+export function openViewer(root, original, nav, following = []) {
   const S = loadSettings();
-  let sc = structuredClone(original);
+  const docs = [original, ...following].map((s0, k) => {
+    const meta = { ...s0 };
+    delete meta.pages;
+    return { key: 'd' + k, meta, saved: ser(s0.pages) };
+  });
+  // Partitura "combinada": todas las páginas en orden, cada una marcada con su documento.
+  let sc = { setlistId: original.setlistId, pages: [] };
+  [original, ...following].forEach((s0, k) => s0.pages.forEach((p) => sc.pages.push({ ...structuredClone(p), _doc: 'd' + k })));
+  const docByKey = (key) => docs.find((d) => d.key === key);
+  const docAt = (i) => docByKey(sc.pages[clamp(i, 0, sc.pages.length - 1)]?._doc) || docs[0];
+  const docPageIdx = (d) => sc.pages.reduce((a, p, i) => (p._doc === d.key ? (a.push(i), a) : a), []);
+  const docScore = (d) => ({ ...d.meta, pages: JSON.parse(ser(sc.pages.filter((p) => p._doc === d.key))) });
+  let shownDoc = null;
   let mode = S.mode;
   let zoom = 1;
   let pageIdx = 0;
@@ -134,17 +154,34 @@ export function openViewer(root, original, nav) {
 
   // ---------- Páginas ----------
   let pv = [];
+  let attached = false;
+  function refreshSeps() {
+    for (const v of pv) {
+      if (!v.sep) continue;
+      const d = docAt(v.i);
+      const num = docs.indexOf(d) + 1;
+      v.sep.firstChild.textContent = d.meta.title;
+      v.el.dataset.title = d.meta.title;
+      v.sep.title = `Partitura ${num} de ${docs.length}`;
+    }
+  }
   const geomKey = (p) => JSON.stringify([p.crop, p.rot, p.flipH, p.flipV, p.scale, p.src, p.w, p.h]);
 
   function buildPages() {
     io.disconnect();
     pv.forEach(freeCanvas);
+    let n = 0;
     pv = sc.pages.map((p, i) => {
+      const startsDoc = i > 0 && p._doc !== sc.pages[i - 1]._doc;
+      n = i === 0 || startsDoc ? 1 : n + 1;
       const base = h('canvas.base');
       const ink = h('canvas.ink');
-      const el = h('div.page', { 'data-i': i }, base, ink, h('div.pnum', String(i + 1)));
-      return { i, el, base, ink, s: 1, s0: 1, baseKey: '', inkKey: '', inkDirty: true, gen: 0, vis: false };
+      const el = h('div.page' + (startsDoc ? '.doc-start' : ''), { 'data-i': i }, base, ink, h('div.pnum', String(n)));
+      const sep = startsDoc ? h('div.docsep', h('span')) : null;
+      return { i, el, sep, base, ink, s: 1, s0: 1, baseKey: '', inkKey: '', inkDirty: true, gen: 0, vis: false };
     });
+    attached = false;
+    refreshSeps();
     pageIdx = clamp(pageIdx, 0, Math.max(0, pv.length - 1));
   }
 
@@ -237,9 +274,10 @@ export function openViewer(root, original, nav) {
     root2.classList.toggle('mode-book', mode === 'book');
     root2.classList.toggle('mode-scroll', mode === 'scroll');
     if (mode === 'scroll') {
-      if (pagesEl.childElementCount !== pv.length || pagesEl.firstChild !== pv[0]?.el) {
-        pagesEl.replaceChildren(...pv.map((v) => v.el));
+      if (!attached) {
+        pagesEl.replaceChildren(...pv.flatMap((v) => (v.sep ? [v.sep, v.el] : [v.el])));
         pv.forEach((v) => io.observe(v.el));
+        attached = true;
       }
       const baseW = Math.min(cw - PAD * 2, 1400);
       const tw = baseW * zoom;
@@ -248,15 +286,17 @@ export function openViewer(root, original, nav) {
         v.s0 = baseW / fw;
         v.s = v.s0 * zoom;
         setSize(v, tw, fh * v.s);
+        if (v.sep) v.sep.style.width = tw + 'px';
       }
       pagesEl.style.width = Math.max(cw, tw + PAD * 2) + 'px';
       pagesEl.style.minHeight = '';
     } else {
       io.disconnect();
+      attached = false;
       const idx = bookIndices();
       const shown = idx.map((i) => pv[i]);
       pv.forEach((v) => { if (!idx.includes(v.i)) { v.vis = false; freeCanvas(v); } else v.vis = true; });
-      const spread = h('div.spread', shown.map((v) => v.el));
+      const spread = h('div.spread', shown.map((v, k) => (k > 0 && v.el.classList.contains('doc-start') ? [h('div.docsep-v'), v.el] : v.el)));
       pagesEl.replaceChildren(spread);
       const gap = 6;
       const availH = ch - PAD * 2, availW = cw - PAD * 2 - gap * (shown.length - 1);
@@ -322,11 +362,16 @@ export function openViewer(root, original, nav) {
   }
 
   function updatePageInd() {
-    const n = pv.length;
+    const cur = mode === 'book' ? pageIdx : currentPage();
+    const d = docAt(cur);
+    const list = docPageIdx(d);
+    const n = list.length;
+    const rel = (i) => list.indexOf(i) + 1;
     if (mode === 'book') {
-      const idx = bookIndices();
-      pageInd.textContent = idx.length > 1 ? `${idx[0] + 1}-${idx[idx.length - 1] + 1} / ${n}` : `${pageIdx + 1} / ${n}`;
-    } else pageInd.textContent = `${currentPage() + 1} / ${n}`;
+      const idx = bookIndices().filter((i) => sc.pages[i]._doc === d.key);
+      pageInd.textContent = idx.length > 1 ? `${rel(idx[0])}-${rel(idx[idx.length - 1])} / ${n}` : `${rel(cur)} / ${n}`;
+    } else pageInd.textContent = `${rel(cur)} / ${n}`;
+    if (d !== shownDoc) setTitle();
   }
 
   function scrollToPage(i, smooth = true) {
@@ -358,13 +403,7 @@ export function openViewer(root, original, nav) {
       const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
       if (!atEnd) { endArmed = false; return scroller.scrollBy({ top: scroller.clientHeight * 0.85, behavior: 'smooth' }); }
     }
-    // Final de la partitura -> siguiente del setlist
-    const sib = await siblings();
-    const k = sib.findIndex((s) => s.id === sc.id);
-    const nx = sib[k + 1];
-    if (!nx) return toast('Fin del setlist', { ms: 1500 });
-    if (endArmed) { await flushSave(); nav.goto(nx.id); }
-    else { endArmed = true; toast(`Fin. Pasa otra vez para abrir «${nx.title}»`, { ms: 2500 }); setTimeout(() => (endArmed = false), 4000); }
+    toast('Fin del setlist', { ms: 1500 });
   }
   function prev() {
     endArmed = false;
@@ -385,8 +424,13 @@ export function openViewer(root, original, nav) {
     saving = saving.then(async () => {
       if (!dirty) return;
       dirty = false;
-      await ensureEditedCopy();
-      await db.saveScore(structuredClone(sc));
+      for (const d of docs) {
+        const json = ser(sc.pages.filter((p) => p._doc === d.key));
+        if (json === d.saved) continue;
+        await ensureEditedCopy(d);
+        await db.saveScore({ ...d.meta, pages: JSON.parse(json) });
+        d.saved = json;
+      }
       saveInd.textContent = 'Guardado';
       saveInd.className = 'saveind ok';
     }).catch((e) => { console.error(e); toast('Error al guardar: ' + e.message, { ms: 5000 }); });
@@ -397,24 +441,23 @@ export function openViewer(root, original, nav) {
     await saving;
   }
 
-  async function ensureEditedCopy() {
-    if (sc.kind !== 'original') return;
-    const origId = sc.id;
-    const copy = structuredClone(sc);
+  async function ensureEditedCopy(d) {
+    if (d.meta.kind !== 'original') return;
+    const origId = d.meta.id;
+    const copy = docScore(d);
     copy.id = uid();
     copy.kind = 'edited';
     copy.parentId = origId;
-    copy.title = editedTitle(sc.title);
+    copy.title = editedTitle(d.meta.title);
     copy.createdAt = Date.now();
     await db.insertScore(copy, sc.setlistId, origId);
-    sc.id = copy.id;
-    sc.kind = 'edited';
-    sc.parentId = origId;
-    sc.title = copy.title;
-    sc.pos = copy.pos;
+    delete copy.pages;
+    d.meta = copy;
     sibCache = null;
-    nav.open(copy.id);
+    if (d === docs[0]) nav.open(copy.id);
+    shownDoc = null;
     setTitle();
+    refreshSeps();
     toast('Cambios guardados en una versión editada. El original se conserva.', { ms: 3500 });
   }
 
@@ -433,7 +476,7 @@ export function openViewer(root, original, nav) {
     updateUndo();
   }
   function restore(pages) {
-    const structural = pages.length !== sc.pages.length || pages.some((p, i) => p.id !== sc.pages[i].id);
+    const structural = pages.length !== sc.pages.length || pages.some((p, i) => p.id !== sc.pages[i].id || p._doc !== sc.pages[i]._doc);
     sc.pages = pages;
     selected = null;
     if (structural) buildPages();
@@ -466,11 +509,12 @@ export function openViewer(root, original, nav) {
   function editPage(i) {
     if (!sc.pages[i]) return;
     closeTextEd(true);
+    const d = docAt(i);
     openPageEditor(sc.pages[i], {
-      count: sc.pages.length,
+      count: docPageIdx(d).length,
       onApply: (geom, applyAll) => {
         pushHistory();
-        const targets = applyAll ? sc.pages : [sc.pages[i]];
+        const targets = applyAll ? sc.pages.filter((p) => p._doc === d.key) : [sc.pages[i]];
         for (const p of targets) Object.assign(p, structuredClone(geom));
         changed();
         pageIdx = Math.min(pageIdx, pv.length - 1);
@@ -492,13 +536,19 @@ export function openViewer(root, original, nav) {
 
   function managePages() {
     closeTextEd(true);
-    openPageManager(sc, (updated) => {
+    const d = docAt(currentPage());
+    const start = docPageIdx(d)[0];
+    openPageManager(docScore(d), (updated) => {
       pushHistory();
-      sc.pages = updated.pages;
+      const others = sc.pages.filter((p) => p._doc !== d.key);
+      const mine = updated.pages.map((p) => ({ ...p, _doc: d.key }));
+      const at = sc.pages.slice(0, start).filter((p) => p._doc !== d.key).length;
+      others.splice(at, 0, ...mine);
+      sc.pages = others;
       buildPages();
       changed();
       layout(false);
-    }, { inViewer: true, onOpenPage: (i) => goPage(i) });
+    }, { inViewer: true, onOpenPage: (i) => goPage(start + i) });
   }
 
   // ---------- Herramientas de anotación ----------
@@ -1049,9 +1099,11 @@ export function openViewer(root, original, nav) {
   // ---------- Menú y diálogos ----------
   async function moreMenu(anchor) {
     const sib = await siblings();
-    const k = sib.findIndex((s) => s.id === sc.id);
-    const parent = sc.parentId && sib.find((s) => s.id === sc.parentId);
-    const editedChild = sc.kind === 'original' && sib.find((s) => s.parentId === sc.id);
+    const cd = docAt(currentPage());
+    const cur = cd.meta;
+    const k = sib.findIndex((s) => s.id === docs[0].meta.id);
+    const parent = cur.parentId && sib.find((s) => s.id === cur.parentId);
+    const editedChild = cur.kind === 'original' && sib.find((s) => s.parentId === cur.id);
     menu(anchor, [
       { icon: 'rotL', label: 'Girar página a la izquierda', onClick: () => rotateCurrent(-90) },
       { icon: 'rotR', label: 'Girar página a la derecha', onClick: () => rotateCurrent(90) },
@@ -1071,29 +1123,31 @@ export function openViewer(root, original, nav) {
       { icon: 'dup', label: 'Guardar como nueva copia', onClick: saveAsNewCopy },
       parent && { icon: 'music', label: 'Abrir original', onClick: async () => { await flushSave(); nav.goto(parent.id); } },
       editedChild && { icon: 'edit', label: 'Abrir versión editada', onClick: async () => { await flushSave(); nav.goto(editedChild.id); } },
-      { icon: 'download', label: 'Exportar PDF (con anotaciones)', onClick: async () => { await flushSave(); exportScorePdf(sc); } },
+      { icon: 'download', label: 'Exportar PDF (con anotaciones)', onClick: async () => { await flushSave(); exportScorePdf(docScore(docAt(currentPage()))); } },
       '-',
       k > 0 && { icon: 'chevL', label: 'Anterior: ' + sib[k - 1].title, onClick: async () => { await flushSave(); nav.goto(sib[k - 1].id); } },
-      k >= 0 && k < sib.length - 1 && { icon: 'chevR', label: 'Siguiente: ' + sib[k + 1].title, onClick: async () => { await flushSave(); nav.goto(sib[k + 1].id); } },
+      docs.length > 1 && { icon: 'list', label: 'Ir a partitura…', onClick: gotoScoreDialog },
     ]);
   }
 
   async function saveAsNewCopy() {
     await flushSave();
-    const c = structuredClone(sc);
+    const d = docAt(currentPage());
+    const c = docScore(d);
     c.id = uid();
     c.kind = 'edited';
-    c.parentId = sc.kind === 'original' ? sc.id : sc.parentId;
-    c.title = sc.title.replace(/\s*\((editada|copia)( \d+)?\)$/i, '') + ' (copia)';
+    c.parentId = d.meta.kind === 'original' ? d.meta.id : d.meta.parentId;
+    c.title = d.meta.title.replace(/\s*\((editada|copia)( \d+)?\)$/i, '') + ' (copia)';
     c.createdAt = Date.now();
-    await db.insertScore(c, sc.setlistId, sc.id);
+    await db.insertScore(c, sc.setlistId, d.meta.id);
     sibCache = null;
     toast('Copia creada', { action: 'Abrir', onAction: () => nav.goto(c.id) });
   }
 
   function gotoDialog() {
     const grid = h('div.gotogrid');
-    const m = modal({ title: 'Ir a página', body: grid, wide: true });
+    const d = docAt(currentPage());
+    const m = modal({ title: 'Ir a página · ' + d.meta.title, body: grid, wide: true });
     const obs = new IntersectionObserver((ents) => {
       for (const en of ents) if (en.isIntersecting) {
         obs.unobserve(en.target);
@@ -1101,15 +1155,28 @@ export function openViewer(root, original, nav) {
         renderPageToCanvas(sc.pages[i], 160).then((c) => en.target.querySelector('.gthumb').append(c));
       }
     }, { root: m.box.querySelector('.modal-body') });
-    sc.pages.forEach((p, i) => {
-      const cell = h('button.gotocell' + (i === currentPage() ? '.on' : ''), { type: 'button', 'data-i': i, onclick: () => { m.close(); goPage(i); } }, h('div.gthumb'), h('span', String(i + 1)));
+    docPageIdx(d).forEach((i, n) => {
+      const cell = h('button.gotocell' + (i === currentPage() ? '.on' : ''), { type: 'button', 'data-i': i, onclick: () => { m.close(); goPage(i); } }, h('div.gthumb'), h('span', String(n + 1)));
       grid.append(cell);
       obs.observe(cell);
     });
   }
 
   function setTitle() {
-    titleEl.replaceChildren(h('b', sc.title), sc.kind === 'edited' ? h('span.badge.ed', 'Editada') : h('span.badge', 'Original'));
+    const d = docAt(mode === 'book' ? pageIdx : currentPage());
+    shownDoc = d;
+    titleEl.replaceChildren(h('b', d.meta.title), d.meta.kind === 'edited' ? h('span.badge.ed', 'Editada') : h('span.badge', 'Original'));
+  }
+
+  function gotoScoreDialog() {
+    const cur = docAt(currentPage());
+    const m = modal({
+      title: 'Ir a partitura',
+      body: h('div.pick-list', docs.map((d, k) => h('button.pick-item' + (d === cur ? '.on' : ''), {
+        type: 'button',
+        onclick: () => { m.close(); goPage(docPageIdx(d)[0]); },
+      }, h('b.docnum', String(k + 1)), h('span', d.meta.title)))),
+    });
   }
 
   async function exit() {
