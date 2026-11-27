@@ -2,168 +2,32 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#111317" />
-  <title>Atril · Instalar la app de partituras</title>
-  <meta name="description" content="Descarga Atril para Android: setlists, partituras en PDF e imágenes, anotaciones en directo, modo libro y modo continuo." />
+  <title>Atril · Descargar</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <style>
-    :root { --bg: #111317; --panel: #1b1f26; --line: #2c323d; --text: #eceef2; --muted: #9aa2b1; --accent: #f0b440; --ink: #1b1400; color-scheme: dark; }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    a { color: inherit; }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
-    header { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
-    header img { width: 36px; height: 36px; }
-    header b { font-size: 20px; letter-spacing: -.02em; }
-    header nav { margin-left: auto; display: flex; gap: 18px; font-size: 15px; color: var(--muted); }
-    header nav a { text-decoration: none; }
-    header nav a:hover { color: var(--text); }
-
-    .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; padding: 40px 0 70px; }
-    .eyebrow { color: var(--accent); font-weight: 650; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
-    h1 { font-size: clamp(36px, 5.4vw, 58px); line-height: 1.04; letter-spacing: -.035em; margin: 12px 0 18px; }
-    .lead { color: var(--muted); font-size: 19px; max-width: 540px; margin: 0 0 30px; }
-    .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-    .btn { display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 26px; border-radius: 14px; font-weight: 700; text-decoration: none; font-size: 17px; border: 1px solid var(--line); }
-    .btn.primary { background: var(--accent); color: var(--ink); border-color: var(--accent); box-shadow: 0 10px 34px rgba(240, 180, 64, .28); }
-    .btn.primary:hover { filter: brightness(1.06); }
-    .btn.ghost:hover { border-color: #46506a; }
-    .meta { margin-top: 14px; color: var(--muted); font-size: 14px; min-height: 22px; }
-    .shots { position: relative; height: 520px; }
-    .shots img { position: absolute; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
-    .shots .tab { width: 92%; right: 0; top: 30px; }
-    .shots .phone { width: 42%; left: 0; bottom: 0; border-radius: 26px; border: 6px solid #2a2f39; }
-
-    section { padding: 60px 0; border-top: 1px solid var(--line); }
-    h2 { font-size: 32px; letter-spacing: -.02em; margin: 0 0 10px; }
-    .sub { color: var(--muted); margin: 0 0 34px; max-width: 640px; }
-    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .f { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
-    .f h3 { margin: 0 0 6px; font-size: 17px; }
-    .f p { margin: 0; color: var(--muted); font-size: 15px; }
-    .f .i { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: rgba(240, 180, 64, .12); color: var(--accent); margin-bottom: 14px; }
-
-    .steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-    .step { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 56px 20px 22px; }
-    .step::before { counter-increment: s; content: counter(s); position: absolute; top: 18px; left: 20px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--ink); font-weight: 800; display: grid; place-items: center; font-size: 14px; }
-    .step h3 { margin: 0 0 6px; font-size: 16px; }
-    .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
-    .note { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: #1a1d23; border: 1px dashed var(--line); color: var(--muted); font-size: 14.5px; }
-    .note b { color: var(--text); }
-
-    .gallery { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
-    .gallery figure { margin: 0; }
-    .gallery img { width: 100%; border-radius: 16px; border: 1px solid var(--line); display: block; }
-    .gallery figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
-
-    footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 24px; }
-
-    @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; padding-top: 16px; }
-      .shots { height: 360px; }
-      .features { grid-template-columns: 1fr 1fr; }
-      .steps { grid-template-columns: 1fr 1fr; }
-      .gallery { grid-template-columns: 1fr; }
-      header nav { display: none; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: #111317; color: #eceef2;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 28px; padding: 24px; box-sizing: border-box; text-align: center;
     }
-    @media (max-width: 520px) {
-      .features, .steps { grid-template-columns: 1fr; }
-      .btn { width: 100%; justify-content: center; }
-      .shots { height: 290px; }
+    img { width: 96px; height: 96px; }
+    h1 { margin: 0; font-size: 34px; }
+    a {
+      display: block; width: 100%; max-width: 640px; box-sizing: border-box;
+      padding: clamp(26px, 4vw, 40px) 20px; border-radius: 22px;
+      background: #f0b440; color: #1b1400;
+      font-size: clamp(32px, 6vw, 48px); font-weight: 800; text-decoration: none;
     }
+    a:active { filter: brightness(.92); }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <img src="icon.svg" alt="" />
-      <b>Atril</b>
-      <nav><a href="#funciones">Funciones</a><a href="#instalar">Instalar</a><a href="app/">Versión web</a></nav>
-    </header>
-
-    <div class="hero">
-      <div>
-        <div class="eyebrow">App de partituras para Android</div>
-        <h1>Tu atril digital, listo para el escenario.</h1>
-        <p class="lead">Organiza tus setlists, importa PDF e imágenes y anota mientras tocas: lápiz, marcador, texto y símbolos musicales, sin perder nunca el original.</p>
-        <div class="cta">
-          <a class="btn primary" id="dl" href="https://github.com/melvinfranco99/atril-partituras/releases/latest/download/atril.apk">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
-            Descargar APK
-          </a>
-          <a class="btn ghost" href="app/">Probar en el navegador</a>
-        </div>
-        <div class="meta" id="meta">Android 7.0 o superior · gratis · sin anuncios</div>
-      </div>
-      <div class="shots">
-        <img class="tab" src="img/tablet-anotar.jpg" alt="Atril en tablet, anotando una partitura" />
-        <img class="phone" src="img/movil-anotar.jpg" alt="Atril en móvil con la barra de anotación" />
-      </div>
-    </div>
-  </div>
-
-  <section id="funciones">
-    <div class="wrap">
-      <h2>Todo lo que necesitas en el atril</h2>
-      <p class="sub">Pensada para leer y tocar a la vez: gestos rápidos, botones grandes y la pantalla siempre encendida.</p>
-      <div class="features">
-        <div class="f"><div class="i">♫</div><h3>Setlists</h3><p>Crea listas por concierto o ensayo. Reordena arrastrando, y copia o mueve partituras entre setlists.</p></div>
-        <div class="f"><div class="i">⇅</div><h3>Modo continuo o libro</h3><p>Desliza hacia abajo como un PDF, o pasa página a página (una o dos a la vez). Compatible con pedales Bluetooth.</p></div>
-        <div class="f"><div class="i">✎</div><h3>Anota mientras tocas</h3><p>Lápiz, marcador, subrayado, líneas, texto con varias fuentes y tamaños, dinámicas y digitaciones. Diez colores y el que quieras.</p></div>
-        <div class="f"><div class="i">⧉</div><h3>Original + editada</h3><p>Al anotar se guarda una versión editada junto al original. Conserva las dos o elimina la que no necesites.</p></div>
-        <div class="f"><div class="i">⌗</div><h3>Recorta, gira y voltea</h3><p>Quita márgenes automáticamente, recorta con asas, gira, voltea y cambia el tamaño del contenido.</p></div>
-        <div class="f"><div class="i">±</div><h3>Zoom</h3><p>Pellizca para ampliar o reducir, con zoom positivo y negativo, en cualquiera de los dos modos.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="instalar">
-    <div class="wrap">
-      <h2>Cómo instalarla</h2>
-      <p class="sub">Atril se instala directamente desde aquí, sin Play Store. Son cuatro pasos y solo la primera vez.</p>
-      <div class="steps">
-        <div class="step"><h3>Descarga el APK</h3><p>Abre esta página en tu móvil o tablet Android y pulsa <b>Descargar APK</b>.</p></div>
-        <div class="step"><h3>Abre el archivo</h3><p>Cuando termine, toca la notificación de descarga o busca <b>atril.apk</b> en la carpeta Descargas.</p></div>
-        <div class="step"><h3>Permite la instalación</h3><p>Si Android lo pide, activa <b>Permitir de esta fuente</b> para tu navegador o gestor de archivos.</p></div>
-        <div class="step"><h3>Instala y abre</h3><p>Pulsa <b>Instalar</b>. Atril aparecerá junto al resto de tus apps.</p></div>
-      </div>
-      <div class="note"><b>Para actualizar</b>, descarga el APK nuevo e instálalo encima: tus setlists y partituras se mantienen. Tus datos viven solo en tu dispositivo; usa <b>Ajustes → Crear copia de seguridad</b> para guardarlos o pasarlos a otro aparato.</div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>Edición de páginas cómoda</h2>
-      <p class="sub">Recorta con los dedos, quita los márgenes con un toque y aplica el cambio a una página o a toda la partitura.</p>
-      <div class="gallery">
-        <figure><img src="img/editor-pagina.jpg" alt="Editor de página con recorte, giro y volteo" loading="lazy" /><figcaption>Editor de página: recortar, girar, voltear y tamaño.</figcaption></figure>
-        <figure><img src="img/movil-setlists.jpg" alt="Lista de setlists en el móvil" loading="lazy" /><figcaption>Tus setlists, con vista previa de las partituras.</figcaption></figure>
-      </div>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <footer>
-      <span>Atril · app de partituras</span>
-      <a href="https://github.com/melvinfranco99/atril-partituras">Código fuente</a>
-      <a href="https://github.com/melvinfranco99/atril-partituras/releases">Todas las versiones</a>
-    </footer>
-  </div>
-
-  <script>
-    // Muestra la versión, el tamaño y la fecha del último APK publicado.
-    fetch('https://api.github.com/repos/melvinfranco99/atril-partituras/releases/latest')
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((rel) => {
-        const apk = (rel.assets || []).find((a) => a.name.endsWith('.apk'));
-        if (!apk) return;
-        const mb = (apk.size / 1048576).toFixed(1).replace('.', ',');
-        const date = new Date(rel.published_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-        document.getElementById('meta').textContent = `Versión ${rel.tag_name.replace(/^v/, '')} · ${mb} MB · ${date} · Android 7.0+`;
-      })
-      .catch(() => {});
-  </script>
+  <img src="icon.svg" alt="" />
+  <h1>Atril</h1>
+  <a href="https://github.com/melvinfranco99/atril-partituras/releases/latest/download/atril.apk" download>Descargar</a>
 </body>
 </html>
